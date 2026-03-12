@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Goldfinch Versions</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <main class="page-shell">
+    <section class="page-card">
+      <header class="page-header">
+        <h2>Goldfinch Versions</h2>
+        <p class="page-subtitle">Top-level release versions and aggregate status.</p>
+      </header>
+      <div class="page-body">
+        <table class="table table-bordered table-hover">
+          <thead>
+            <tr>
+              <th>Version</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+
+        <div class="mt-3 actions-row">
+          <a href="index.html" class="btn btn-outline-secondary btn-sm">Back</a>
+          <span id="empty" class="footer-note"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/common.js"></script>
+  <script>
+    async function loadVersions() {
+      const rows = document.getElementById("rows");
+      const empty = document.getElementById("empty");
+      rows.innerHTML = "";
+
+      try {
+        const res = await apiGet("/api/versions", { component: "gold" });
+        const data = res.data || [];
+
+        if (!data.length) {
+          empty.textContent = "No versions found.";
+          return;
+        }
+
+        data.forEach(function (row) {
+          const rawVersion = String(row.version || "");
+          rows.insertAdjacentHTML(
+            "beforeend",
+            '<tr><td><a href="#" data-version="' + escapeHtml(rawVersion) + '">' +
+              escapeHtml(formatVersion(rawVersion)) +
+              "</a></td><td>" + statusBadge(row.overall_result) + "</td></tr>",
+          );
+        });
+
+        rows.querySelectorAll("a[data-version]").forEach(function (a) {
+          a.addEventListener("click", function (e) {
+            e.preventDefault();
+            sessionStorage.removeItem("vm_name");
+            sessionStorage.removeItem("sdk_run_id");
+            sessionStorage.removeItem("wps_arch");
+            sessionStorage.removeItem("wps_vm");
+            sessionStorage.removeItem("wps_run_id");
+            sessionStorage.removeItem("vm");
+            sessionStorage.removeItem("wps_version");
+            sessionStorage.setItem("component", "gold");
+            sessionStorage.setItem("version", a.getAttribute("data-version"));
+            window.location.href = "version_overview.html";
+          });
+        });
+      } catch (err) {
+        empty.textContent = err.message;
+      }
+    }
+
+    loadVersions();
+  </script>
+</body>
+</html>

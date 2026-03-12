@@ -1,0 +1,12 @@
+{
+  "component": "neo",
+  "run_type": "sdk",
+  "version": "26.1.0.315",
+  "vm_name": "Win11x64-25H2",
+  "overall_result": "PASS",
+  "tests": [
+    { "name": "Install Test", "result": "PASS" },
+    { "name": "Scan Test", "result": "PASS" },
+    { "name": "Update Test", "result": "PASS" }
+  ]
+}

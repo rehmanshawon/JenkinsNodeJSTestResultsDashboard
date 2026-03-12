@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Legacy Tests Route</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <main class="page-shell">
+    <section class="page-card">
+      <header class="page-header">
+        <h3>Legacy Tests Route</h3>
+        <p class="page-subtitle">This page is kept for compatibility and forwards to the correct tests view.</p>
+      </header>
+      <div class="page-body">
+        <div id="message" class="alert alert-info mb-3">Resolving test context...</div>
+
+        <div class="actions-row">
+          <a href="sdk_tests.html" class="btn btn-outline-primary btn-sm">Open SDK Tests</a>
+          <a href="wps_tests.html" class="btn btn-outline-primary btn-sm">Open WPS Tests</a>
+          <a href="manual_tests.html" class="btn btn-outline-primary btn-sm">Open Manual Tests</a>
+          <a href="index.html" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/common.js"></script>
+  <script>
+    (function redirectLegacyTestsRoute() {
+      const message = document.getElementById("message");
+
+      const hasSdkContext = !!sessionStorage.getItem("component") &&
+        !!sessionStorage.getItem("version") &&
+        !!sessionStorage.getItem("vm_name");
+
+      const hasWpsContext = !!sessionStorage.getItem("component") &&
+        !!sessionStorage.getItem("version") &&
+        !!sessionStorage.getItem("wps_arch") &&
+        !!sessionStorage.getItem("wps_vm");
+
+      const hasManualContext = !!sessionStorage.getItem("component") &&
+        !!sessionStorage.getItem("version") &&
+        !!sessionStorage.getItem("vm");
+
+      if (hasWpsContext) {
+        message.textContent = "Redirecting to WPS tests...";
+        window.location.replace("wps_tests.html");
+        return;
+      }
+
+      if (hasSdkContext) {
+        message.textContent = "Redirecting to SDK tests...";
+        window.location.replace("sdk_tests.html");
+        return;
+      }
+
+      if (hasManualContext) {
+        message.textContent = "Redirecting to Manual tests...";
+        window.location.replace("manual_tests.html");
+        return;
+      }
+
+      message.className = "alert alert-warning mb-3";
+      message.textContent = "No valid test context found in session. Use one of the links below.";
+    })();
+  </script>
+</body>
+</html>

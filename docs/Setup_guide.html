@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test Results Dashboard - Setup & Operations Guide</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #f9fafb;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #10b981;
+      --warning: #f97316;
+      --info: #6366f1;
+      --code-bg: #111827;
+      --code-text: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    /* =====================
+       Layout
+    ====================== */
+
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* =====================
+       TOC (LEFT - FIXED)
+    ====================== */
+
+    .toc {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 280px;
+      height: 100vh;
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      padding: 24px 20px;
+      overflow-y: auto;
+    }
+
+    .toc h3 {
+      margin-top: 0;
+      margin-bottom: 14px;
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    .toc a {
+      display: block;
+      padding: 6px 0;
+      font-size: 14px;
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .toc a:hover {
+      text-decoration: underline;
+    }
+
+    /* =====================
+       MAIN CONTENT (RIGHT)
+    ====================== */
+
+    .content {
+      margin-left: 280px;
+      padding: 40px 60px;
+      width: calc(100% - 280px);
+      max-width: 1200px;
+    }
+
+    /* =====================
+       Typography
+    ====================== */
+
+    h1 {
+      font-size: 32px;
+      border-bottom: 4px solid var(--primary);
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      margin-top: 60px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 6px;
+      font-size: 24px;
+    }
+
+    h3 {
+      margin-top: 30px;
+      font-size: 18px;
+    }
+
+    h4 {
+      margin-top: 20px;
+      font-size: 16px;
+    }
+
+    p {
+      max-width: 980px;
+    }
+
+    ul, ol {
+      max-width: 980px;
+    }
+
+    /* =====================
+       Code Blocks
+    ====================== */
+
+    pre, code {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 12px;
+      border-radius: 6px;
+      display: block;
+      overflow-x: auto;
+      font-size: 14px;
+      margin: 14px 0;
+    }
+
+    /* =====================
+       Tables
+    ====================== */
+
+    table {
+      width: 100%;
+      max-width: 980px;
+      border-collapse: collapse;
+      background: #ffffff;
+      margin: 20px 0;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+    }
+
+    th {
+      background: #f1f5f9;
+    }
+
+    /* =====================
+       Callouts
+    ====================== */
+
+    .callout {
+      max-width: 980px;
+      padding: 14px 16px;
+      border-left: 6px solid;
+      margin: 20px 0;
+      background: #ffffff;
+    }
+
+    .info {
+      border-color: var(--info);
+      background: #eef2ff;
+    }
+
+    .success {
+      border-color: var(--success);
+      background: #ecfdf5;
+    }
+
+    .warning {
+      border-color: var(--warning);
+      background: #fff7ed;
+    }
+
+    /* =====================
+       Footer
+    ====================== */
+
+    footer {
+      margin-top: 80px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* =====================
+       Responsive
+    ====================== */
+
+    @media (max-width: 900px) {
+      .toc {
+        position: static;
+        width: 100%;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .content {
+        margin-left: 0;
+        width: 100%;
+        padding: 30px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="layout">
+
+  <!-- LEFT: TABLE OF CONTENTS -->
+  <aside class="toc">
+    <h3>Table of Contents</h3>
+    <a href="#overview">1. Overview</a>
+    <a href="#requirements">2. System Requirements</a>
+    <a href="#node">3. Node.js Setup</a>
+    <a href="#database">4. Database Setup</a>
+    <a href="#backend">5. Backend Setup</a>
+    <a href="#frontend">6. Frontend Setup</a>
+    <a href="#jenkins">7. Jenkins Integration</a>
+    <a href="#manual">8. Manual Test Input</a>
+    <a href="#reruns">9. Re-Runs & Overrides</a>
+    <a href="#wps">10. WPS Version Logic</a>
+    <a href="#empty">11. Empty States</a>
+    <a href="#retention">12. Data Retention</a>
+    <a href="#confluence">13. Confluence Backup</a>
+    <a href="#troubleshooting">14. Troubleshooting</a>
+    <a href="#final">15. Final Notes</a>
+  </aside>
+
+  <!-- RIGHT: MAIN CONTENT -->
+  <main class="content">
+
+    <h1>Test Results Dashboard</h1>
+    <p><strong>Final Setup & Operations Documentation (On-Prem)</strong></p>
+
+    <h2 id="overview">1. Overview</h2>
+    <p>
+      This document describes the complete setup, configuration, and operational behavior
+      of the Test Results Dashboard running inside an internal network.
+    </p>
+
+    <h2 id="requirements">2. System Requirements</h2>
+
+    <table>
+      <tr>
+        <th>Component</th>
+        <th>Required</th>
+        <th>Purpose</th>
+      </tr>
+      <tr>
+        <td>Node.js (LTS)</td>
+        <td>Yes</td>
+        <td>Runs backend API</td>
+      </tr>
+      <tr>
+        <td>MySQL / MariaDB</td>
+        <td>Yes</td>
+        <td>Stores test data</td>
+      </tr>
+      <tr>
+        <td>Git</td>
+        <td>Recommended</td>
+        <td>Updates & maintenance</td>
+      </tr>
+      <tr>
+        <td>Browser (Chrome)</td>
+        <td>Yes</td>
+        <td>Dashboard UI</td>
+      </tr>
+    </table>
+
+    <h2 id="node">3. Node.js Setup</h2>
+
+    <ol>
+      <li>Go to https://nodejs.org</li>
+      <li>Download the LTS version</li>
+      <li>Install with default options</li>
+    </ol>
+
+    <pre>
+node -v
+npm -v
+    </pre>
+
+    <div class="callout success">
+      If version numbers are shown, Node.js is installed correctly.
+    </div>
+
+    <h2 id="database">4. Database Setup</h2>
+
+    <pre>
+CREATE DATABASE test_results_dashboard;
+USE test_results_dashboard;
+    </pre>
+
+    <pre>
+mysql -u dashboard_user -p test_results_dashboard < schema.sql
+    </pre>
+
+    <div class="callout success">
+      Database schema created successfully.
+    </div>
+
+    <h2 id="backend">5. Backend Setup</h2>
+
+    <pre>
+/opt/test-results-dashboard/backend
+C:\test-results-dashboard\backend
+    </pre>
+
+    <pre>
+npm install
+    </pre>
+
+    <h3>Environment Variables (.env)</h3>
+
+    <pre>
+PORT=3000
+DB_HOST=localhost
+DB_USER=dashboard_user
+DB_PASSWORD=your_password
+DB_NAME=test_results_dashboard
+INGEST_TOKEN=change_this_to_secret_token
+
+CONFLUENCE_ENABLED=false
+    </pre>
+
+    <pre>
+npm start
+    </pre>
+
+    <pre>
+http://localhost:3000/health
+    </pre>
+
+    <h2 id="frontend">6. Frontend Setup</h2>
+
+    <p>Frontend is static HTML. No build step required.</p>
+
+    <pre>
+/opt/test-results-dashboard/frontend/index.html
+    </pre>
+
+    <pre>
+npx serve -l tcp://0.0.0.0:8081 frontend
+    </pre>
+
+    <div class="callout info">
+      If you open the UI at <code>http://&lt;vm-ip&gt;:8081</code>, it will call the backend at <code>http://&lt;same-vm-ip&gt;:3000</code> by default.
+      If your backend is on a different host, set <code>localStorage.api_base_override</code> in the browser to that backend URL.
+    </div>
+
+    <h2 id="jenkins">7. Jenkins Integration</h2>
+
+    <pre>
+POST /api/testruns
+Authorization: Bearer INGEST_TOKEN
+    </pre>
+
+    <ul>
+      <li>Jenkins only needs outbound access</li>
+      <li>No DB access from Jenkins</li>
+      <li>Token-based authentication</li>
+    </ul>
+
+    <h2 id="manual">8. Manual Test Input</h2>
+
+    <ul>
+      <li>Direct single-row entry supported in dashboard UI</li>
+      <li>Excel upload supported</li>
+      <li>Free-text VM names allowed</li>
+      <li>Manual data isolated from automation</li>
+    </ul>
+
+    <h2 id="reruns">9. Re-Runs & Overrides</h2>
+
+    <ul>
+      <li>Older runs marked as superseded</li>
+      <li>Latest run displayed in UI</li>
+      <li>Audit history preserved</li>
+    </ul>
+
+    <h2 id="wps">10. WPS Version Logic</h2>
+
+    <ul>
+      <li>Neo: N, N-1, N-2, N-3</li>
+      <li>Gold: Latest only</li>
+      <li>ARM attaches to existing version</li>
+    </ul>
+
+    <h2 id="empty">11. Empty States</h2>
+
+    <div class="callout info">
+      “No VMs found” means no automation data has been ingested yet.
+      This is expected behavior.
+    </div>
+
+    <h2 id="retention">12. Data Retention</h2>
+
+    <ul>
+      <li>6-month rolling retention</li>
+      <li>Daily cleanup via cron job</li>
+    </ul>
+
+    <h2 id="confluence">13. Confluence Backup</h2>
+
+    <ul>
+      <li>Optional feature</li>
+      <li>Configurable via environment variables</li>
+      <li>No impact when disabled</li>
+    </ul>
+
+    <h2 id="troubleshooting">14. Troubleshooting</h2>
+
+    <ul>
+      <li>Backend not starting: check .env and DB credentials</li>
+      <li>API 404: backend not running or wrong port</li>
+      <li>No Jenkins data: token or payload mismatch</li>
+      <li>Wrong UI state: clear sessionStorage</li>
+    </ul>
+
+    <h2 id="final">15. Final Notes</h2>
+
+    <div class="callout success">
+      This system is production-ready for internal on-prem deployment.
+    </div>
+
+    <footer>
+      Test Results Dashboard • Internal Documentation • Version 1.0
+    </footer>
+
+  </main>
+
+</div>
+
+</body>
+</html>

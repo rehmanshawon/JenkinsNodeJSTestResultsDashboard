@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WPS VM List</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <main class="page-shell">
+    <section class="page-card">
+      <header class="page-header">
+        <h3 id="title">WPS VM List</h3>
+      </header>
+      <div class="page-body">
+        <table class="table table-bordered table-hover">
+          <thead>
+            <tr>
+              <th>VM</th>
+              <th>Tags</th>
+              <th>Status</th>
+              <th>Passed</th>
+              <th>Failed</th>
+              <th>Skipped</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+
+        <div class="mt-3 actions-row">
+          <a href="wps_arch.html" class="btn btn-outline-secondary btn-sm">Back</a>
+          <span id="empty" class="footer-note"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/common.js"></script>
+  <script>
+    const component = sessionStorage.getItem("component");
+    const version = sessionStorage.getItem("version");
+    const wpsVersion = sessionStorage.getItem("wps_version");
+    const arch = sessionStorage.getItem("wps_arch");
+
+    if (!component || !version || !wpsVersion || !arch) {
+      window.location.href = "wps_arch.html";
+    }
+
+    document.getElementById("title").textContent =
+      "WPS VMs - " + component.toUpperCase() + " " + formatVersion(version) + " / " + wpsVersion + " (" + arch.toUpperCase() + ")";
+
+    async function loadVMs() {
+      const rows = document.getElementById("rows");
+      const empty = document.getElementById("empty");
+
+      try {
+        const res = await apiGet("/api/wps/vms", {
+          component: component,
+          version: version,
+          wps_version: wpsVersion,
+          arch: arch,
+        });
+
+        const data = res.data || [];
+        if (!data.length) {
+          empty.textContent = "No VMs found.";
+          return;
+        }
+
+        data.forEach(function (vmRow) {
+          const tags = Array.isArray(vmRow.tags) ? vmRow.tags : [];
+          const tagHtml = tags.length
+            ? tags.map(function (t) {
+                return '<span class="param-tag">' + escapeHtml(t) + "</span>";
+              }).join(" ")
+            : '<span class="footer-note">-</span>';
+          rows.insertAdjacentHTML(
+            "beforeend",
+            '<tr><td><a href="#" data-vm="' + escapeHtml(vmRow.vm_name) + '" data-run-id="' + escapeHtml(String(vmRow.run_id || "")) + '">' + escapeHtml(vmRow.vm_name) +
+              "</a></td><td>" + tagHtml + "</td><td>" + statusBadge(vmRow.overall_result) + "</td><td>" +
+              escapeHtml(String(vmRow.passed || 0)) + "</td><td>" +
+              escapeHtml(String(vmRow.failed || 0)) + "</td><td>" +
+              escapeHtml(String(vmRow.skipped || 0)) + "</td><td>" +
+              escapeHtml(String(vmRow.total || 0)) + "</td></tr>",
+          );
+        });
+
+        rows.querySelectorAll("a[data-vm]").forEach(function (a) {
+          a.addEventListener("click", function (e) {
+            e.preventDefault();
+            sessionStorage.setItem("wps_vm", a.getAttribute("data-vm"));
+            sessionStorage.setItem("wps_run_id", a.getAttribute("data-run-id") || "");
+            window.location.href = "wps_tests.html";
+          });
+        });
+      } catch (err) {
+        empty.textContent = err.message;
+      }
+    }
+
+    loadVMs();
+  </script>
+</body>
+</html>

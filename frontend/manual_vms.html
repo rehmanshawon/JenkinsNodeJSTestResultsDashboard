@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual VM List</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <main class="page-shell">
+    <section class="page-card">
+      <header class="page-header">
+        <h2>Manual VM List</h2>
+        <p class="page-subtitle">Manual runs are grouped by user-entered VM names.</p>
+      </header>
+      <div class="page-body">
+        <div class="actions-row mb-3">
+          <a href="manual_upload.html" class="btn btn-primary btn-sm">Upload Manual Excel</a>
+          <a href="version_overview.html" class="btn btn-outline-secondary btn-sm">Back</a>
+        </div>
+
+        <table class="table table-bordered table-hover">
+          <thead>
+            <tr>
+              <th>VM</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="vmTable"></tbody>
+        </table>
+        <div id="empty" class="footer-note mt-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/common.js"></script>
+  <script>
+    const component = sessionStorage.getItem("component");
+    const version = sessionStorage.getItem("version");
+
+    if (!component || !version) {
+      document.body.innerHTML = "<p class='p-3 text-danger'>Missing component or version.</p>";
+      throw new Error("Missing Manual VM context");
+    }
+
+    async function loadVMs() {
+      const tableBody = document.getElementById("vmTable");
+      const empty = document.getElementById("empty");
+
+      try {
+        const res = await apiGet("/api/manual/vms", { component: component, version: version });
+        const data = res.data || [];
+
+        if (!data.length) {
+          empty.textContent = "No manual VMs found.";
+          return;
+        }
+
+        data.forEach(function (vmRow) {
+          tableBody.insertAdjacentHTML(
+            "beforeend",
+            '<tr><td><a href="#" data-vm="' + escapeHtml(vmRow.vm_name) + '">' + escapeHtml(vmRow.vm_name) +
+              "</a></td><td>" + statusBadge(vmRow.overall_result) + "</td></tr>",
+          );
+        });
+
+        tableBody.querySelectorAll("a[data-vm]").forEach(function (a) {
+          a.addEventListener("click", function (e) {
+            e.preventDefault();
+            sessionStorage.setItem("vm", a.getAttribute("data-vm"));
+            window.location.href = "manual_tests.html";
+          });
+        });
+      } catch (err) {
+        empty.textContent = err.message;
+      }
+    }
+
+    loadVMs();
+  </script>
+</body>
+</html>

@@ -1,0 +1,664 @@
+Test Results Dashboard - Windows Replication Guide
+Date: 2026-02-26
+
+Purpose
+- This guide lets a Windows user fully replicate setup and validation:
+  - Backend + MySQL + frontend
+  - PM2 persistent service
+  - Jenkins jobs for all 5 pipelines
+  - Dashboard verification
+  - Manual Excel upload
+  - Retention check
+
+==================================================
+1) Prerequisites (Windows machine)
+==================================================
+
+Install:
+1. Node.js LTS
+2. MySQL Server 8+
+3. Jenkins (Windows installer/service)
+4. Git
+5. PM2
+   Command:
+   npm install -g pm2
+6. Python (optional; for quick static frontend hosting)
+
+
+==================================================
+2) Project checkout
+==================================================
+
+Unzip the zip file I gave you.
+Go to TestResultsDashboard_Final_OnPrem folder. 
+
+
+==================================================
+3) MySQL setup
+==================================================
+
+Create DB:
+CREATE DATABASE IF NOT EXISTS test_results_dashboard;
+
+use db password and other details from the .env file from the backend folder.
+
+
+
+==================================================
+4) Backend setup and migration
+==================================================
+
+cd backend
+npm install
+node scripts/import_schema.js
+node scripts/run_migration.js
+npm run start
+
+Health check:
+curl http://localhost:3000/health
+
+Expected:
+{"ok":true,"db":true,...}
+
+
+==================================================
+5) Frontend setup
+==================================================
+
+Use a different port from Jenkins.
+Example:
+
+cd frontend
+python -m http.server 8081
+
+Open:
+http://localhost:8081
+
+
+==================================================
+6) PM2 persistent backend
+==================================================
+
+cd backend
+pm2 start src/app.js --name test-results-dashboard
+pm2 save
+npm install -g pm2-windows-startup
+pm2-startup install
+pm2 list
+pm2 logs test-results-dashboard --lines 120 --nostream
+
+Expected:
+- Process online
+- Backend listening on port 3000
+
+
+==================================================
+7) Jenkins setup basics
+==================================================
+
+1. Open Jenkins: http://localhost:8080
+2. Create 5 Freestyle jobs (one for each pipeline):
+   - neo
+   - Goldfinch
+   - wps
+   - Wps_arm
+   - wpsgoldfinch
+3. Enable "This project is parameterized"
+4. Add parameters exactly as listed below.
+5. Add one build step:
+   - Execute Windows batch command
+6. Paste the exact batch content for that job from section 9.
+
+
+==================================================
+8) Jenkins parameter definitions (exact)
+==================================================
+
+Job 1: neo
+- String Parameter: Platforms
+  Default: WIN11_23H2
+- String Parameter: artifactory_url
+  Default: https://mcafee.jfrog.io/artifactory/WSS3-BuildComplete-lvs-local/neo/26.1/li/bld_150/packages/neo_26.1_li_150_SDK.zip
+- Choice Parameter: compileType
+  Default: Release
+  - Release
+  - ECRelease
+  - Debug
+- String Parameter: branch
+  Default: release/26.1.0
+  Rule: dashboard ingest only when branch starts with release/
+- Optional Boolean Parameter: enable_ASAN
+- Optional Boolean Parameter: enable_appverifier
+
+Job 2: Goldfinch
+- String Parameter: Platforms
+  Default: WIN11_23H2
+- String Parameter: artifactory_url
+  Default: https://mcafee.jfrog.io/artifactory/WSS3-BuildComplete-lvs-local/mfesec/26.1/li/bld_75/packages/mfesec_26.1_li_75_SDK.zip
+- Choice Parameter: configRun
+  Default: Release
+  - Release
+  - Debug
+- Choice Parameter: compileType
+  Default: Release
+  - Release
+  - Debug
+- String Parameter: branch
+  Default: release/26.1.0
+  Rule: dashboard ingest only when branch starts with release/
+
+Job 3: wps
+- String Parameter: Platforms
+  Default: WIN11_PurpleZone
+- String Parameter: artifactory_url
+  Default: https://jfrog.io/artifactory/wpsoemcd/1.36/li/bld_14/wpsoemcd_1.36_li_14_CDImage.zip
+- Boolean Parameter: datupdate_reboot (checked)
+  Default: true (checked)
+- Optional Boolean Parameter: datupdate_noreboot
+- Optional Boolean Parameter: datupdate_scanning
+- String Parameter: parent_version
+  Default: 26.1.150
+  Meaning: parent Neo version to group this WPS run under Neo in dashboard
+
+Job 4: Wps_arm
+- String Parameter: artifactory_url
+  Default: https://jfrog.io/artifactory/wpsoemcd/1.36/li/bld_14/wpsoemcd_1.36_li_14_CDImage.zip
+- Boolean Parameter: datupdate_reboot (checked)
+  Default: true (checked)
+- Optional Boolean Parameter: datupdate_noreboot
+- Optional Boolean Parameter: datupdate_scanning
+- String Parameter: parent_version
+  Default: 26.1.150
+  Meaning: parent Neo version to group this WPS ARM run under Neo in dashboard
+Note:
+- No Platforms parameter needed for this job in simplified setup.
+- VM is fixed as WINARM in job script.
+
+Job 5: wpsgoldfinch
+- String Parameter: Platforms
+  Default: WIN11_PurpleZone
+- String Parameter: artifactory_url
+  Default: https://jfrog.io/artifactory/wpsoemcd/1.36/li/bld_14/wpsoemcd_1.36_li_14_CDImage.zip
+- String Parameter: parent_version
+  Default: 26.1.75
+  Meaning: parent Gold/Mfesec version to group this run under Gold in dashboard
+
+Important:
+- WPS-family jobs require parent_version.
+- If parent_version is empty, ingest is skipped with:
+  "Missing parent_version"
+- SDK ingest rules:
+  - Default: ingest only for Release branch runs.
+  - Gold exception: compileType=Debug is ingested only when VM is exactly 24H2_KASAN.
+  - Neo exception: compileType=ECRelease is ingested only when VM is WINARM.
+  - Neo exception: compileType=Debug is ingested when enable_ASAN=true.
+- Neo SDK tags in UI:
+  - enable_ASAN=true with compileType=Release or Debug -> tag ASAN
+  - enable_appverifier=true with compileType=Release -> tag APPVERIFIER
+  - Platforms=WINARM with compileType=ECRelease -> tag ECRELEASE
+- WPS/Wps_arm tags in UI:
+  - datupdate_noreboot=true -> tag DATUPDATE_NOREBOOT
+  - datupdate_scanning=true -> tag DATUPDATE_SCANNING
+
+
+==================================================
+9) Copy-paste build templates (Execute Windows batch command)
+==================================================
+
+Update paths and token before running.
+
+--------------------------------------------------
+9.1 neo job template
+--------------------------------------------------
+
+@echo off
+setlocal
+cd /d C:\path\to\TestResultsDashboard_Final_OnPrem
+
+set DASHBOARD_URL=http://localhost:3000/api/testruns/upload
+set INGEST_TOKEN=ChangeMeToARandomLongToken
+set REPORT_PATH=C:\path\to\Results\neo\report.html
+
+curl -sS -X POST "%DASHBOARD_URL%" ^
+  -H "X-INGEST-TOKEN: %INGEST_TOKEN%" ^
+  -F "report=@%REPORT_PATH%;type=text/html" ^
+  -F "pipeline_name=neo" ^
+  -F "compileType=%compileType%" ^
+  -F "enable_ASAN=%enable_ASAN%" ^
+  -F "enable_appverifier=%enable_appverifier%" ^
+  -F "branch=%branch%" ^
+  -F "artifactory_url=%artifactory_url%" ^
+  -F "vm_name=%Platforms%"
+
+endlocal
+
+--------------------------------------------------
+9.2 Goldfinch job template
+--------------------------------------------------
+
+@echo off
+setlocal
+cd /d C:\path\to\TestResultsDashboard_Final_OnPrem
+
+set DASHBOARD_URL=http://localhost:3000/api/testruns/upload
+set INGEST_TOKEN=ChangeMeToARandomLongToken
+set REPORT_PATH=C:\path\to\Results\gold\report.html
+
+curl -sS -X POST "%DASHBOARD_URL%" ^
+  -H "X-INGEST-TOKEN: %INGEST_TOKEN%" ^
+  -F "report=@%REPORT_PATH%;type=text/html" ^
+  -F "pipeline_name=Goldfinch" ^
+  -F "configRun=%configRun%" ^
+  -F "compileType=%compileType%" ^
+  -F "branch=%branch%" ^
+  -F "artifactory_url=%artifactory_url%" ^
+  -F "vm_name=%Platforms%"
+
+endlocal
+
+If Jenkins step type is "Execute shell" (Linux/mac executor), use shell variables (`$compileType`) not Windows `%compileType%`.
+
+--------------------------------------------------
+9.3 wps job template
+--------------------------------------------------
+
+@echo off
+setlocal
+cd /d C:\path\to\TestResultsDashboard_Final_OnPrem
+
+set DASHBOARD_URL=http://localhost:3000/api/testruns/upload
+set INGEST_TOKEN=ChangeMeToARandomLongToken
+set REPORT_PATH=C:\path\to\Results\wps\report.html
+
+if "%parent_version%"=="" (
+  echo ERROR: parent_version is empty
+  exit /b 1
+)
+
+curl -sS -X POST "%DASHBOARD_URL%" ^
+  -H "X-INGEST-TOKEN: %INGEST_TOKEN%" ^
+  -F "report=@%REPORT_PATH%;type=text/html" ^
+  -F "pipeline_name=wps" ^
+  -F "artifactory_url=%artifactory_url%" ^
+  -F "datupdate_reboot=%datupdate_reboot%" ^
+  -F "datupdate_noreboot=%datupdate_noreboot%" ^
+  -F "datupdate_scanning=%datupdate_scanning%" ^
+  -F "vm_name=%Platforms%" ^
+  -F "parent_version=%parent_version%"
+
+endlocal
+
+--------------------------------------------------
+9.4 Wps_arm job template
+--------------------------------------------------
+
+@echo off
+setlocal
+cd /d C:\path\to\TestResultsDashboard_Final_OnPrem
+
+set DASHBOARD_URL=http://localhost:3000/api/testruns/upload
+set INGEST_TOKEN=ChangeMeToARandomLongToken
+set REPORT_PATH=C:\path\to\Results\wps\report.html
+
+if "%parent_version%"=="" (
+  echo ERROR: parent_version is empty
+  exit /b 1
+)
+
+curl -sS -X POST "%DASHBOARD_URL%" ^
+  -H "X-INGEST-TOKEN: %INGEST_TOKEN%" ^
+  -F "report=@%REPORT_PATH%;type=text/html" ^
+  -F "pipeline_name=Wps_arm" ^
+  -F "artifactory_url=%artifactory_url%" ^
+  -F "datupdate_reboot=%datupdate_reboot%" ^
+  -F "datupdate_noreboot=%datupdate_noreboot%" ^
+  -F "datupdate_scanning=%datupdate_scanning%" ^
+  -F "vm_name=WINARM" ^
+  -F "parent_version=%parent_version%"
+
+endlocal
+
+--------------------------------------------------
+9.5 wpsgoldfinch job template
+--------------------------------------------------
+
+@echo off
+setlocal
+cd /d C:\path\to\TestResultsDashboard_Final_OnPrem
+
+set DASHBOARD_URL=http://localhost:3000/api/testruns/upload
+set INGEST_TOKEN=ChangeMeToARandomLongToken
+set REPORT_PATH=C:\path\to\Results\gold\report.html
+
+if "%parent_version%"=="" (
+  echo ERROR: parent_version is empty
+  exit /b 1
+)
+
+curl -sS -X POST "%DASHBOARD_URL%" ^
+  -H "X-INGEST-TOKEN: %INGEST_TOKEN%" ^
+  -F "report=@%REPORT_PATH%;type=text/html" ^
+  -F "pipeline_name=WPSGoldfinch" ^
+  -F "artifactory_url=%artifactory_url%" ^
+  -F "vm_name=%Platforms%" ^
+  -F "parent_version=%parent_version%"
+
+endlocal
+
+
+==================================================
+10) Dashboard verification
+==================================================
+
+Login in UI using ADMIN_USER / ADMIN_PASS.
+
+Validate:
+1. Neo:
+   Neo -> Version -> SDK -> VM -> Tests
+2. Gold:
+   Gold -> Version -> SDK -> VM -> Tests
+3. WPS:
+   Neo/Gold -> Version -> WPS Version -> x64/arm -> VM -> Tests
+
+Notes:
+- SDK VM page shows Neo tags when present (ASAN / APPVERIFIER / ECRELEASE).
+- WPS rows are grouped by:
+  - parent version in test_runs.version
+  - package version in test_runs.wps_version
+
+
+==================================================
+11) API verification (protected endpoints)
+==================================================
+
+Use basic auth:
+
+curl -u admin:<ADMIN_PASS> "http://localhost:3000/api/versions?component=neo"
+curl -u admin:<ADMIN_PASS> "http://localhost:3000/api/versions?component=gold"
+curl -u admin:<ADMIN_PASS> "http://localhost:3000/api/wps/versions?component=gold&version=26.1.75"
+
+
+==================================================
+12) DB verification queries
+==================================================
+
+SELECT id, component, run_type, version, wps_version, vm_name, overall_result, superseded, run_timestamp
+FROM test_runs
+ORDER BY id DESC
+LIMIT 50;
+
+SELECT COUNT(*) AS test_case_count FROM test_cases;
+
+SELECT * FROM manual_metadata ORDER BY id DESC LIMIT 20;
+
+
+==================================================
+13) Manual test entry verification
+==================================================
+
+UI page: Manual Test Entry
+
+Option A: Direct single-row entry (no Excel)
+- component
+- version
+- vm_name
+- test_name
+- test_result (PASS/FAIL)
+- comment (optional)
+
+Expected:
+- Row is saved into manual run for the selected component/version/vm.
+- If same test_name already exists in that run, it is updated.
+- Overall run status becomes FAIL if any manual test in that run is FAIL.
+
+Option B: Excel upload (bulk)
+- component
+- version
+- file (.xlsx)
+- vm_name (only if Excel has no VM/OS column)
+
+If error:
+"vm_name is required because Excel has no VM/OS column"
+Then provide VM Name and re-upload.
+
+13.1 Direct Row Entry API (for QA automation/scripts)
+
+Endpoint:
+POST http://localhost:3000/api/manual/row
+
+Headers:
+- Content-Type: application/json
+- Authorization: Basic base64(admin:password)
+
+Sample curl:
+curl -u admin:<ADMIN_PASS> -X POST "http://localhost:3000/api/manual/row" ^
+  -H "Content-Type: application/json" ^
+  -d "{\"component\":\"neo\",\"version\":\"26.1.0.315\",\"vm_name\":\"Win11x64-25H2\",\"test_name\":\"Install / Uninstall Test\",\"test_result\":\"PASS\",\"comment\":\"Entered by QA\"}"
+
+Response (example):
+{"ok":true,"test_run_id":123,"test_name":"Install / Uninstall Test","test_result":"PASS","updated_existing_test":false}
+
+
+==================================================
+14) Retention check (6 months)
+==================================================
+
+Run from backend folder:
+
+node -e "import dotenv from 'dotenv'; import mysql from 'mysql2/promise'; import { cleanupOldData } from './src/jobs/cleanupOldData.js'; dotenv.config(); const c=await mysql.createConnection({host:process.env.DB_HOST,port:Number(process.env.DB_PORT),user:process.env.DB_USER,password:process.env.DB_PASSWORD,database:process.env.DB_NAME}); await c.query(\"INSERT INTO test_runs (component,run_type,version,vm_name,overall_result,pipeline_name,branch,run_timestamp,superseded,override_key,wps_version) VALUES ('neo','sdk','99.9.999','RETENTION_VM','PASS','retention_test','release/99.9.0',DATE_SUB(NOW(), INTERVAL 7 MONTH),0,'retention-test-key',NULL)\"); const [b]=await c.query(\"SELECT COUNT(*) cnt FROM test_runs WHERE vm_name='RETENTION_VM'\"); console.log('before', b[0].cnt); await cleanupOldData(); const [a]=await c.query(\"SELECT COUNT(*) cnt FROM test_runs WHERE vm_name='RETENTION_VM'\"); console.log('after', a[0].cnt); await c.end();"
+
+Expected:
+- before 1
+- after 0
+
+
+==================================================
+15) Confluence backup note
+==================================================
+
+Confluence push is implemented but live verification requires valid values:
+- CONFLUENCE_BASE_URL
+- CONFLUENCE_SPACE_KEY
+- CONFLUENCE_PARENT_PAGE_ID
+- CONFLUENCE_USER_EMAIL
+- CONFLUENCE_API_TOKEN
+
+If placeholders are used, feature is code-complete but not live-verified.
+
+
+==================================================
+16) Document index for handoff
+==================================================
+
+1. docs/deliverables_manifest.md
+2. docs/final_validation_report.md
+3. docs/jenkins_integration.md
+4. docs/deploy_instructions.md
+5. docs/CONFLUENCE_BACKUP.md
+6. docs/windows_jenkins_replication_guide.txt  (this file)
+
+
+==================================================
+17) Final pre-zip checklist
+==================================================
+
+Before sharing zip, verify:
+1. Backend is running on port 3000 and `/health` returns ok.
+2. `.env` has non-placeholder values for:
+   - INGEST_TOKEN
+   - ADMIN_USER / ADMIN_PASS
+   - DB connection settings
+3. Jenkins jobs have matching `X-INGEST-TOKEN` header value.
+4. Jenkins step type and variable style match:
+   - Execute Windows batch command -> `%param%`
+   - Execute shell -> `$param`
+5. Gold debug special case verified:
+   - `compileType=Debug`, `branch=release/...`, `vm_name=24H2_KASAN` ingests.
+6. Neo tag cases verified:
+   - `ASAN`, `APPVERIFIER`, `ECRELEASE` appear when expected.
+7. WPS tag cases verified:
+   - `DATUPDATE_NOREBOOT`, `DATUPDATE_SCANNING` appear when expected.
+8. Manual single-row entry and Excel upload both work.
+9. Dashboard drill-down works for Neo, Gold, WPS, and Manual.
+
+
+==================================================
+18) Status calculation note (important for QA)
+==================================================
+
+Dashboard status is now "effective status", not only raw run header:
+- If any test case in a run has `FAIL`, that run is treated as `FAIL` in UI.
+- Version-level status is `FAIL` if any active run under that version is effectively `FAIL`.
+- VM list now shows counters from test cases:
+  - Passed
+  - Failed
+  - Skipped
+  - Total
+
+This applies to SDK and WPS streams.
+
+
+==================================================
+19) QA regression test matrix (all feedback cases)
+==================================================
+
+Use release branch in all cases unless stated.
+Expected outcome lines are what should be visible on dashboard.
+
+----------------------------------------
+19.1 Neo SDK feedback cases
+----------------------------------------
+
+Case N1: Win11_23H2 + AppVerifier + Release
+- Job: `neo`
+- Parameters:
+  - Platforms=Win11_23H2
+  - compileType=Release
+  - enable_appverifier=true
+  - enable_ASAN=false
+  - branch=release/26.3.0
+- Expected:
+  - SDK VM row appears for Win11_23H2
+  - Tag shows `APPVERIFIER`
+  - Clicking VM shows only that run's tests once (no duplicate stacking)
+
+Case N2: Win11 + ASAN + Debug
+- Job: `neo`
+- Parameters:
+  - Platforms=Win11
+  - compileType=Debug
+  - enable_ASAN=true
+  - branch=release/26.3.0
+- Expected:
+  - SDK VM row appears for Win11
+  - Tag shows `ASAN`
+
+Case N3: WINARM ECRelease then WINARM Release
+- Job: `neo` (run twice)
+- Run 1 parameters:
+  - Platforms=WINARM
+  - compileType=ECRelease
+  - branch=release/26.3.0
+- Run 2 parameters:
+  - Platforms=WINARM
+  - compileType=Release
+  - branch=release/26.3.0
+- Expected:
+  - Two separate WINARM rows by tag variant (ECRELEASE-tagged and untagged Release)
+  - Clicking each row shows that row's tests only once (not merged across both runs)
+
+----------------------------------------
+19.2 Goldfinch SDK feedback case
+----------------------------------------
+
+Case G1: Win1124H2_KASAN + Debug
+- Job: `Goldfinch`
+- Parameters:
+  - Platforms=Win1124H2_KASAN
+  - compileType=Debug
+  - configRun=Debug
+  - branch=release/26.3.0
+- Expected:
+  - Run is ingested and visible on Gold SDK VM list
+
+----------------------------------------
+19.3 WPS/WPS_ARM/WPSGOLDFINCH feedback cases
+----------------------------------------
+
+Case W1: WPS fail should turn Neo/Gold version FAIL
+- Job: `wps` (Neo) or `wpsgoldfinch` (Gold)
+- Parameters:
+  - parent_version=26.3.0.100
+  - datupdate_reboot=true
+  - one test in report is FAIL
+- Expected:
+  - Top version status for that parent version becomes FAIL
+  - VM row status becomes FAIL
+
+Case W2: Same VM repeated runs with different WPS tags (no duplicate tests)
+- Job: `wps` on same VM three times
+- Run A parameters:
+  - Platforms=Win11
+  - parent_version=26.3.0.100
+  - datupdate_reboot=true
+  - datupdate_noreboot=true
+- Run B parameters:
+  - Platforms=Win11
+  - parent_version=26.3.0.100
+  - datupdate_reboot=true
+  - datupdate_scanning=true
+- Run C parameters:
+  - Platforms=Win11
+  - parent_version=26.3.0.100
+  - datupdate_reboot=true
+- Expected:
+  - VM list shows separate Win11 rows by tag variant
+  - `DATUPDATE_NOREBOOT` row and `DATUPDATE_SCANNING` row both appear
+  - Clicking each row shows one copy of test set (no 2x/3x duplication)
+
+Case W3: Same check on another VM
+- Job: `wps`
+- Run D parameters:
+  - Platforms=Win10
+  - parent_version=26.3.0.100
+  - datupdate_reboot=true
+- Run E parameters:
+  - Platforms=Win10
+  - parent_version=26.3.0.100
+  - datupdate_reboot=true
+  - datupdate_noreboot=true
+- Expected:
+  - Win10 rows separate by tag variant
+  - No duplicate test list in row details
+
+Case W4: WPS-only parent version (no prior SDK run)
+- Job: `wps`, `Wps_arm`, or `wpsgoldfinch`
+- Parameters:
+  - parent_version=26.2.0.280 (a version with no prior SDK run)
+  - valid WPS artifact + reboot flag(s)
+- Expected:
+  - New parent version appears under Neo/Gold versions list
+  - WPS results visible under that version without SDK dependency
+
+Case W5: WPS_ARM check
+- Job: `Wps_arm`
+- Parameters:
+  - vm_name fixed as WINARM (per job template)
+  - parent_version=26.3.0.100
+  - datupdate_reboot=true
+  - datupdate_scanning=true (optional tag check)
+- Expected:
+  - Run appears under Neo -> Version -> WPS -> ARM
+  - Tag appears when enabled
+
+----------------------------------------
+19.4 UI navigation feedback case
+----------------------------------------
+
+Case U1: Stream page back navigation
+- Steps:
+  1. Neo/Gold -> click a Version
+  2. On stream page (`SDK/WPS/Manual`), click `Back to Versions`
+- Expected:
+  - Returns to Neo/Gold version list page
+  - `Back to Components` still returns to components page

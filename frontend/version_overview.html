@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Version Overview</title>
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <main class="page-shell">
+    <section class="page-card">
+      <header class="page-header">
+        <h2 id="title">Version Overview</h2>
+        <p class="page-subtitle">Choose test stream for this version.</p>
+      </header>
+      <div class="page-body">
+        <ul class="list-group">
+          <li class="list-group-item"><a id="sdkLink" href="#">SDK</a></li>
+          <li class="list-group-item"><a id="wpsLink" href="#">WPS</a></li>
+          <li class="list-group-item"><a id="manualLink" href="#">Manual</a></li>
+        </ul>
+
+        <div class="mt-3 actions-row">
+          <a id="backVersionsLink" href="index.html" class="btn btn-outline-secondary btn-sm">Back to Versions</a>
+          <a href="index.html" class="btn btn-outline-secondary btn-sm">Back to Components</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/common.js"></script>
+  <script>
+    const component = sessionStorage.getItem("component");
+    const version = sessionStorage.getItem("version");
+
+    if (!component || !version) {
+      document.body.innerHTML = "<p class='p-3 text-danger'>Invalid navigation state.</p>";
+      throw new Error("Missing component/version");
+    }
+
+    document.getElementById("title").textContent = component.toUpperCase() + " " + formatVersion(version);
+    document.getElementById("backVersionsLink").setAttribute(
+      "href",
+      component === "gold" ? "gold_versions.html" : "neo_versions.html",
+    );
+
+    document.getElementById("sdkLink").addEventListener("click", function (e) {
+      e.preventDefault();
+      sessionStorage.removeItem("vm_name");
+      sessionStorage.removeItem("sdk_run_id");
+      window.location.href = "sdk_vms.html";
+    });
+
+    document.getElementById("wpsLink").addEventListener("click", function (e) {
+      e.preventDefault();
+      sessionStorage.removeItem("wps_arch");
+      sessionStorage.removeItem("wps_vm");
+      sessionStorage.removeItem("wps_run_id");
+      window.location.href = "wps_versions.html";
+    });
+
+    document.getElementById("manualLink").addEventListener("click", function (e) {
+      e.preventDefault();
+      sessionStorage.removeItem("vm");
+      window.location.href = "manual_vms.html";
+    });
+  </script>
+</body>
+</html>
